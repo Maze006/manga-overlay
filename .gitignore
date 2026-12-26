@@ -1,0 +1,15 @@
+# local working files
+CLAUDE.md
+.claude/
+.taste-skill/
+plan.md
+PLAN.md
+*-plan.md
+plans/
+TODO.md
+notes/
+
+node_modules/
+*.log
+.DS_Store
+Thumbs.db

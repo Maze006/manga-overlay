@@ -1,0 +1,31 @@
+<!doctype html><meta charset="utf-8"><title>Engine test</title>
+<style>body{margin:0;background:#555;font:14px sans-serif;color:#fff}#view{position:relative;display:inline-block}canvas{display:block;max-height:96vh}#view canvas+canvas{position:absolute;inset:0}</style>
+<div id="view"></div>
+<script type="module">
+import { translatePage } from '../extension/engine/pipeline.js';
+import { loadReader } from '../extension/engine/ocr.js';
+import { samplePage, TRUTH } from './sample.js';
+const base = new URL('../extension/', location.href);
+const phraseOnly = async t => (await import('../extension/engine/translate.js')).phrase(t) || 'This is placeholder English to check the lettering';
+window.run = async (bitmap, translate = phraseOnly) => {
+  const r = await translatePage(bitmap, () => loadReader(base), translate);
+  const c = document.createElement('canvas'); c.width = bitmap.width; c.height = bitmap.height; c.getContext('2d').drawImage(bitmap, 0, 0);
+  view.replaceChildren(c);
+  if (r.layer) { const o = document.createElement('canvas'); o.width = r.layer.width; o.height = r.layer.height; o.getContext('2d').drawImage(r.layer, 0, 0); o.style.cssText = 'width:100%;height:100%'; view.append(o); }
+  return { found: r.found, time: r.time, threads: self.crossOriginIsolated, blocks: r.blocks.map(b => [b.text, +b.score.toFixed(2), b.english]) };
+};
+window.sample = async font => { const r = await run(await samplePage(font)); const got = r.blocks.map(b => b[0]); return { ...r, missed: TRUTH.filter(t => !got.includes(t)) }; };
+window.fromUrl = async (url, tr) => run(await createImageBitmap(await (await fetch(url)).blob()), tr);
+window.ready = true;
+</script>
+<script type="module">
+// Regression helper: known fonts + real pages in one go.
+const U = 'https://upload.wikimedia.org/wikipedia/commons/';
+window.pics = { biwa: U + '4/45/%E3%83%93%E3%83%AF%E3%83%83%E3%82%B7%E3%83%BC%EF%BC%94%E3%82%B3%E3%83%9E%E3%83%9E%E3%83%B3%E3%82%AC.jpg', wiki: U + '5/58/Wikipe-tan_manga_page1.jpg', ocha: U + '8/81/Ocha03e.png' };
+window.check = async () => {
+  const out = {};
+  for (const f of ['Yu Gothic', 'Yu Mincho', 'MS Gothic']) { const r = await sample(f); out[f] = { missed: r.missed, count: r.blocks.length, ms: Object.values(r.time).reduce((a, b) => a + b) }; }
+  for (const k in pics) { const r = await fromUrl(pics[k]); out[k] = { found: r.found, ms: Object.values(r.time).reduce((a, b) => a + b), text: r.blocks.map(b => b[0] + ' ' + b[1]) }; }
+  return out;
+};
+</script>

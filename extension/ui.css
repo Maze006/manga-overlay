@@ -1,0 +1,31 @@
+:root { color-scheme: light dark; --line: light-dark(#ddd, #3a3a3d); --soft: light-dark(#666, #aaa); --accent: #c2334d; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 14px/1.45 system-ui, sans-serif; background: light-dark(#fff, #1d1d1f); color: light-dark(#1d1d1f, #f2f2f2); }
+h1 { font-size: 16px; margin: 0; }
+p { margin: 0; }
+.soft { color: var(--soft); font-size: 13px; }
+button { font: 600 14px system-ui, sans-serif; padding: 10px 16px; border: 0; border-radius: 8px; background: var(--accent); color: #fff; cursor: pointer; }
+button:disabled { opacity: .55; cursor: default; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.popup { width: 280px; padding: 16px; display: grid; gap: 14px; }
+.popup label { display: flex; justify-content: space-between; align-items: center; gap: 12px; cursor: pointer; }
+.popup input { width: 18px; height: 18px; accent-color: var(--accent); flex: none; }
+.popup hr { width: 100%; margin: 0; border: 0; border-top: 1px solid var(--line); }
+.setup { max-width: 520px; margin: 12vh auto; padding: 0 24px; display: grid; gap: 18px; justify-items: start; }
+.setup h1 { font-size: 26px; line-height: 1.2; }
+progress { width: 100%; accent-color: var(--accent); }
+[hidden] { display: none !important; }
+button.quiet { background: none; color: inherit; border: 1px solid light-dark(#aaa, #636366); padding: 9px 15px; }
+.words { max-width: 640px; margin: 48px auto; padding: 0 24px; display: grid; gap: 24px; }
+.words h1 { font-size: 26px; line-height: 1.2; }
+.words h2 { font-size: 17px; margin: 0; }
+.words > .soft { margin-top: -16px; }
+.words section { display: grid; gap: 12px; }
+.words input { font: inherit; width: 100%; padding: 9px; border: 1px solid light-dark(#aaa, #636366); border-radius: 6px; background: light-dark(#fff, #2a2a2d); color: inherit; }
+.words label { display: grid; gap: 4px; font-size: 13px; }
+.words ul { list-style: none; margin: 0; padding: 0; }
+.words li { border-top: 1px solid var(--line); padding: 10px 0; }
+.words li span { overflow-wrap: anywhere; }
+.entry, .words li { display: grid; grid-template-columns: 1fr 1fr auto; gap: 12px; align-items: end; }
+.words li { align-items: center; }
+@media (max-width: 520px) { .entry, .words li { grid-template-columns: 1fr; } }

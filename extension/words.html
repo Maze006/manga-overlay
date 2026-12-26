@@ -1,0 +1,26 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Names and fixes</title><link rel="stylesheet" href="ui.css">
+<body><main class="words">
+  <h1>Names and fixes</h1>
+  <p class="soft">Saved in this browser only. Changes show on open manga pages straight away.</p>
+  <section>
+    <h2>Names</h2>
+    <form id="add" class="entry">
+      <label>Japanese name <input id="ja" lang="ja" required placeholder="奈央"></label>
+      <label>English name <input id="en" required placeholder="Nao"></label>
+      <button>Add name</button>
+    </form>
+    <p class="soft" id="problem" role="alert" hidden></p>
+    <ul id="names"></ul>
+  </section>
+  <section>
+    <h2>Fixed bubbles</h2>
+    <p class="soft" id="none">None yet. Hold Alt and click a bubble on a manga page to fix it.</p>
+    <ul id="fixes"></ul>
+  </section>
+  <section>
+    <h2>Remembered pages</h2>
+    <p class="soft" id="count">Pages you have read open faster the next time.</p>
+    <div><button id="forget" class="quiet">Forget all pages</button></div>
+  </section>
+  <script type="module" src="words.js"></script>
+</main></body></html>
