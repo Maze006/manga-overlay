@@ -67,4 +67,8 @@ Open `chrome://extensions`, click the reload arrow on Manga Overlay. Open manga 
 Reader: [PP-OCRv6 small, manga fine-tune](https://huggingface.co/fumetodev/PP-OCRv6_small_rec_manga) (Apache-2.0), with the
 [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) character list (Apache-2.0), run by [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) 1.31.1 (MIT).
 
-License texts are listed in [THIRD_PARTY.md](THIRD_PARTY.md).
+## License
+
+This project's own code is under [MITNC-1.1](LICENSE) (MIT + No Capture, `LicenseRef-MITNC-1.1`): free to use, change, share and sell, except for the AI labs described in the license. It is source-available, not OSI open source.
+
+The bundled reader, character list and runtime are not covered by it. They keep their own licenses, listed in [THIRD_PARTY.md](THIRD_PARTY.md).
