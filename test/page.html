@@ -3,9 +3,11 @@
 <main id="m"></main>
 <script type="module">
 import { samplePage } from './sample.js';
-const draw = async font => { const b = await samplePage(font); const c = document.createElement('canvas'); c.width = b.width; c.height = b.height; c.getContext('2d').drawImage(b, 0, 0); return c; };
+import { samplePageKo } from './sample-ko.js';
+const korean = location.search === '?ko'; // page.html?ko shows a Korean strip first
+const draw = async font => { const b = await (font === 'Malgun Gothic' ? samplePageKo : samplePage)(font); const c = document.createElement('canvas'); c.width = b.width; c.height = b.height; c.getContext('2d').drawImage(b, 0, 0); return c; };
 // one normal picture (blob address), one canvas reader
-const a = await draw('Yu Gothic');
+const a = await draw(korean ? 'Malgun Gothic' : 'Yu Gothic');
 const img = new Image(); img.id = 'pic'; img.src = URL.createObjectURL(await new Promise(r => a.toBlob(r, 'image/jpeg', 0.9)));
 m.append(img);
 const c = await draw('Yu Mincho'); c.id = 'reader'; m.append(c);

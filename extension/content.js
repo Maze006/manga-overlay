@@ -145,7 +145,7 @@
         p.tries = 0;
         if (p.again) { p.again = false; p.state = 'new'; } // changed while this was running
         if (answer.layer) await show(el, p, answer.layer);
-        p.spots = answer.spots || [];
+        p.spots = (answer.spots || []).map(s => ({ ...s, lang: answer.lang }));
       }
     } catch (e) {
       if (!chrome.runtime?.id) stop(); // a newer copy of the extension takes over
@@ -417,7 +417,7 @@
 
   chrome.storage.onChanged.addListener((c, area) => {
     if (area !== 'local') return;
-    if (c.ready) { setupNeeded = false; for (const p of pages.values()) { p.note?.remove(); p.note = null; } later(); }
+    if (c.ready) { setupNeeded = false; for (const p of pages.values()) { p.note?.remove(); p.note = null; } redo(); later(); } // a new language: look at every page again
     if (c.off || c.skip) apply();
     if (c.fixes || c.names) redo();
   });

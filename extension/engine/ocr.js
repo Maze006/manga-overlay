@@ -1,23 +1,27 @@
-// Small offline text reader (PP-OCRv6 small, manga-tuned, 21 MB, CPU only).
+// Small offline text readers, one per language, CPU only. Each loads the first time it is needed.
 import * as ort from '../lib/ort.wasm.min.mjs';
 
 const HEIGHT = 48;
-let ready;
+const FILES = {
+  ja: ['ppocr-rec-v6-small-manga.onnx', 'ppocrv6_dict.txt'],          // PP-OCRv6 small, manga-tuned, 21 MB
+  ko: ['ppocr-rec-v5-mobile-korean.onnx', 'ppocrv5_korean_dict.txt'], // PP-OCRv5 mobile, 13 MB
+};
+const ready = {};
 
-export function loadReader(base) {
-  return ready ||= (async () => {
+export function loadReader(base, lang = 'ja') {
+  return ready[lang] ||= (async () => {
     ort.env.wasm.wasmPaths = new URL('lib/', base).href;
     // At most 6 threads, never more than half the CPU, so the PC stays responsive.
     ort.env.wasm.numThreads = self.crossOriginIsolated
       ? Math.max(1, Math.min(6, navigator.hardwareConcurrency >> 1)) : 1;
     const [model, dict] = await Promise.all([
-      fetch(new URL('models/ppocr-rec-v6-small-manga.onnx', base)).then(r => r.arrayBuffer()),
-      fetch(new URL('models/ppocrv6_dict.txt', base)).then(r => r.text()),
+      fetch(new URL('models/' + FILES[lang][0], base)).then(r => r.arrayBuffer()),
+      fetch(new URL('models/' + FILES[lang][1], base)).then(r => r.text()),
     ]);
     const session = await ort.InferenceSession.create(model, { executionProviders: ['wasm'] });
     const chars = ['', ...dict.replace(/\r/g, '').replace(/\n$/, '').split('\n'), ' '];
     return { session, chars };
-  })().catch(e => { ready = null; throw e; });
+  })().catch(e => { ready[lang] = null; throw e; });
 }
 
 /** Reads one line. `line` is a canvas already cropped, upright = left to right. */

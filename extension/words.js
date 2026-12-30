@@ -5,8 +5,8 @@ const load = async () => { const { names = [], fixes = {} } = await chrome.stora
 
 function row(ja, en, save, remove) {
   const li = document.createElement('li');
-  const from = Object.assign(document.createElement('span'), { textContent: ja, lang: 'ja' });
-  const to = Object.assign(document.createElement('input'), { value: en, placeholder: 'Kept in Japanese' });
+  const from = Object.assign(document.createElement('span'), { textContent: ja, lang: /[가-힣]/.test(ja) ? 'ko' : 'ja' });
+  const to = Object.assign(document.createElement('input'), { value: en, placeholder: 'Kept as it is' });
   to.setAttribute('aria-label', `English for ${ja}`);
   to.onchange = () => save(to.value.trim());
   const drop = Object.assign(document.createElement('button'), { textContent: 'Remove', className: 'quiet' });
@@ -30,16 +30,16 @@ async function draw() {
 $('add').onsubmit = async e => {
   e.preventDefault();
   const ja = $('ja').value.trim(), en = $('en').value.trim();
-  const ok = /[\u3041-\u3096\u30a1-\u30fa\u3400-\u9fff々]/.test(ja) && en;
+  const ok = /[\u3041-\u3096\u30a1-\u30fa\u3400-\u9fff々가-힣]/.test(ja) && en;
   $('problem').hidden = !!ok;
-  if (!ok) { $('problem').textContent = 'The first box needs the name in Japanese letters.'; return; }
+  if (!ok) { $('problem').textContent = 'The first box needs the name in Japanese or Korean letters.'; return; }
   await chrome.storage.local.set({ names: [...(await load()).names.filter(n => n.ja !== ja), { ja, en }] });
   $('add').reset();
   $('ja').focus();
 };
 async function showCount() {
   const n = await countPages().catch(() => 0);
-  $('count').textContent = n ? `${n} ${n === 1 ? 'page' : 'pages'} remembered. They open faster the next time. Only their Japanese text is kept, not the pictures.`
+  $('count').textContent = n ? `${n} ${n === 1 ? 'page' : 'pages'} remembered. They open faster the next time. Only their text is kept, not the pictures.`
     : 'None yet. Pages you have read open faster the next time.';
   $('forget').hidden = !n;
 }

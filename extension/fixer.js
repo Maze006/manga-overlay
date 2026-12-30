@@ -33,15 +33,15 @@
     <div class="bar" hidden><span>Click a bubble to fix it</span><button class="quiet" id="done">Done</button></div>
     <div class="card" role="dialog" aria-label="Fix this bubble" hidden>
       <h2>Fix this bubble</h2>
-      <p class="ja" id="ja" lang="ja"></p>
+      <p class="ja" id="ja"></p>
       <form id="fix">
         <label>English <textarea id="en" rows="3"></textarea></label>
-        <p class="soft">Leave it empty to keep the Japanese.</p>
+        <p class="soft">Leave it empty to keep the original.</p>
         <div class="row"><button>Save</button><button type="button" class="quiet" id="undo">Undo my fix</button><button type="button" class="quiet" id="close">Cancel</button></div>
       </form>
       <form id="name">
-        <p class="soft">Always spell a name the same way. Select it in the Japanese above, or type it.</p>
-        <div class="pair"><label>Japanese name <input id="nameJa" lang="ja" required></label><label>English name <input id="nameEn" required></label></div>
+        <p class="soft">Always spell a name the same way. Select it in the text above, or type it.</p>
+        <div class="pair"><label>Original name <input id="nameJa" required></label><label>English name <input id="nameEn" required></label></div>
         <p class="soft" id="problem" role="alert" hidden></p>
         <div class="row"><button class="quiet">Save name</button></div>
       </form>
@@ -79,8 +79,8 @@
 
   async function saveName() {
     const ja = $('#nameJa').value.trim(), en = $('#nameEn').value.trim();
-    if (!/[\u3041-\u3096\u30a1-\u30fa\u3400-\u9fff々]/.test(ja) || !en) {
-      $('#problem').textContent = 'The first box needs the name in Japanese letters.';
+    if (!/[\u3041-\u3096\u30a1-\u30fa\u3400-\u9fff々가-힣]/.test(ja) || !en) {
+      $('#problem').textContent = 'The first box needs the name in Japanese or Korean letters.';
       $('#problem').hidden = false;
       return;
     }
@@ -97,6 +97,7 @@
     const { fixes = {} } = await chrome.storage.local.get('fixes');
     if (!host.isConnected) (document.fullscreenElement || document.documentElement).append(host);
     $('#ja').textContent = spot.ja;
+    $('#ja').lang = $('#nameJa').lang = spot.lang || 'ja';
     $('#en').value = spot.en;
     $('#undo').hidden = !Object.hasOwn(fixes, spot.ja);
     $('#nameJa').value = $('#nameEn').value = '';

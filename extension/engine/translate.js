@@ -1,5 +1,6 @@
 // Fixed rules first, Chrome's built-in offline translator for the rest.
 import { plainSpeech } from './casual.js';
+import { phraseKorean, plainKorean } from './korean.js';
 import { findNames, prepareNames, respell } from './own.js';
 
 const PHRASES = {
@@ -53,9 +54,9 @@ export function tidyJapanese(s) {
 
 function tidyEnglish(s, ja) {
   let t = s.trim().replace(/…/g, '...').replace(/\.{4,}/g, '...').replace(/\s+/g, ' ');
-  const shout = /！/.test(ja), ask = /？/.test(ja);
+  const shout = /[！!]/.test(ja), ask = /[？?]/.test(ja);
   t = t.replace(/[!?. ]*[!?.]$/, m => m === '...' ? m : ask && shout ? '?!' : ask ? '?' : shout ? '!' : m);
-  if (/[a-z0-9]$/i.test(t)) t += ask && shout ? '?!' : ask ? '?' : shout ? '!' : /…$/.test(ja) ? '...' : '.';
+  if (/[a-z0-9]$/i.test(t)) t += ask && shout ? '?!' : ask ? '?' : shout ? '!' : /(…|\.\.\.)$/.test(ja) ? '...' : '.';
   return t;
 }
 
@@ -64,22 +65,34 @@ export function phrase(ja) {
   const plain = core.replace(/ー/g, ''); // いただきまーす is still いただきます
   const bare = core.length > 2 ? core.replace(/[なよねぞぜさ]$/, '') : core; // うるさいな, 遅いぞ
   const hit = [core, plain, bare].filter(k => Object.hasOwn(PHRASES, k)).map(k => PHRASES[k])[0];
-  if (!hit) return null;
+  return hit ? withTone(hit, ja) : null;
+}
+
+// Known phrases follow the bubble: a shout ends in "!", a question in "?".
+function withTone(hit, ja) {
   if (hit.startsWith('*')) return hit;
-  const shout = /！/.test(ja), ask = /？/.test(ja);
+  const shout = /[！!]/.test(ja), ask = /[？?]/.test(ja);
   return shout || ask ? hit.replace(/[.!?]+$/, ask && shout ? '?!' : ask ? '?' : '!') : hit;
 }
 
-let translator;
-export async function translatorState() {
+/** Languages this extension can read, by the name shown to the reader. */
+export const LANGUAGES = { ja: 'Japanese', ko: 'Korean' };
+const translators = {};
+export async function translatorState(lang) {
   if (!('Translator' in self)) return 'unsupported';
-  return Translator.availability({ sourceLanguage: 'ja', targetLanguage: 'en' });
+  return Translator.availability({ sourceLanguage: lang, targetLanguage: 'en' });
 }
-export function getTranslator(onProgress) {
-  return translator ||= Translator.create({
-    sourceLanguage: 'ja', targetLanguage: 'en',
+/** Languages whose pack is on this PC. Only these are looked for on a page. */
+export async function readyLanguages() {
+  const all = Object.keys(LANGUAGES);
+  const states = await Promise.all(all.map(translatorState));
+  return all.filter((_, i) => states[i] === 'available');
+}
+export function getTranslator(lang, onProgress) {
+  return translators[lang] ||= Translator.create({
+    sourceLanguage: lang, targetLanguage: 'en',
     monitor: m => onProgress && m.addEventListener('downloadprogress', e => onProgress(e.loaded)),
-  }).catch(e => { translator = null; throw e; });
+  }).catch(e => { translators[lang] = null; throw e; });
 }
 
 let fixes = {}, names = [];
@@ -88,9 +101,20 @@ export function setOwnWords(own = {}) {
   names = prepareNames(own.names);
 }
 
-/** English for one bubble. A reader's fix always wins; an empty fix keeps the Japanese. */
-export async function translate(ja) {
-  return Object.hasOwn(fixes, ja) ? fixes[ja] : line(ja);
+/** English for one bubble. A reader's fix always wins; an empty fix keeps the original. */
+export async function translate(text, lang = 'ja') {
+  return Object.hasOwn(fixes, text) ? fixes[text] : lang === 'ko' ? korean(text) : line(text);
+}
+
+async function korean(ko) {
+  const known = s => { const hit = phraseKorean(s) ?? phraseKorean(plainKorean(s)); return hit && withTone(hit, s); };
+  const whole = known(ko);
+  if (whole) return whole;
+  const parts = ko.match(/[^!?.]+[!?.]*\s*/g) || [ko];
+  if (parts.length < 2 || !parts.some(known)) return machine(ko, 'ko');
+  const out = [];
+  for (const p of parts) out.push(known(p) ?? await machine(p.trim(), 'ko'));
+  return out.join(' ');
 }
 
 async function line(ja) {
@@ -110,9 +134,9 @@ async function line(ja) {
   return machine(ja);
 }
 
-async function machine(ja) {
-  const t = await getTranslator();
-  const { ja: text, used } = findNames(plainSpeech(ja), names);
+async function machine(ja, lang = 'ja') {
+  const t = await getTranslator(lang);
+  const { ja: text, used } = findNames(lang === 'ko' ? plainKorean(ja) : plainSpeech(ja), names);
   let english = respell(await t.translate(text), used);
   const kept = s => used.every(n => s.search(n.said) >= 0);
   if (!kept(english)) {

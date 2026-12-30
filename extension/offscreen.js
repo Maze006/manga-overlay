@@ -1,14 +1,14 @@
-import { Paused, translatePage } from './engine/pipeline.js';
+import { newMemo, Paused, translatePage } from './engine/pipeline.js';
 import { loadReader } from './engine/ocr.js';
 import { forgetPages, recall, remember } from './engine/memory.js';
-import { getTranslator, setOwnWords, translate, translatorState } from './engine/translate.js';
+import { getTranslator, readyLanguages, setOwnWords, translate } from './engine/translate.js';
 
 const IDLE_MS = 60_000; // free all memory after a minute without manga
 const base = chrome.runtime.getURL('/');
 const urgent = [], ahead = []; // pages on screen always go before pages prepared early
 const memos = new Map();   // picture fingerprint -> texts read from it
 const results = new Map(); // address or fingerprint -> finished English layer
-let ownKey = '', running = false, idle;
+let ownKey = '', langKey = '', running = false, idle;
 
 chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
   if (msg.to !== 'reader') return;
@@ -40,12 +40,17 @@ async function pump() {
 async function run({ url, data, own, secret }, pause) {
   const words = JSON.stringify(own);
   if (words !== ownKey) { ownKey = words; results.clear(); setOwnWords(own); }
+  const langs = await readyLanguages();
+  if (!langs.length) return { error: 'setup' };
+  if (langs.join() !== langKey) { langKey = langs.join(); results.clear(); } // a new language: look at every page again
   if (url && results.has(url)) return results.get(url);
-  if (await translatorState() !== 'available') return { error: 'setup' };
+  // The language of the last manga goes first, so the other reader is rarely started.
+  const last = localStorage.getItem('last');
+  langs.sort((a, b) => (b === last) - (a === last));
 
   // Start both up while the picture is still arriving.
-  loadReader(base).catch(() => {});
-  getTranslator().catch(() => {});
+  loadReader(base, langs[0]).catch(() => {});
+  getTranslator(langs[0]).catch(() => {});
 
   let blob;
   try {
@@ -60,17 +65,17 @@ async function run({ url, data, own, secret }, pause) {
 
   let memo = memos.get(id);
   if (!memo) {
-    const reads = await recall(id);
-    memo = reads ? { reads, complete: true } : { reads: new Map(), complete: false };
+    memo = await recall(id) || newMemo();
     keep(memos, id, memo, 80);
   }
-  const wasRead = memo.complete;
+  const known = memo.complete ? memo.tried.length : 0;
   const bitmap = await createImageBitmap(blob);
   try {
-    const { layer, spots, time } = await translatePage(bitmap, () => loadReader(base), translate, memo, pause);
-    if (!wasRead && !secret) remember(id, memo.reads);
+    const { layer, spots, lang, time } = await translatePage(bitmap, l => loadReader(base, l), translate, langs, memo, pause);
+    if (memo.tried.length > known && !secret) remember(id, memo);
+    if (lang) localStorage.setItem('last', lang);
     const t = performance.now();
-    const result = layer ? { count: spots.length, spots, time, layer: await toDataUrl(await layer.convertToBlob({ type: 'image/png' })) } : { count: 0, time };
+    const result = layer ? { count: spots.length, spots, lang, time, layer: await toDataUrl(await layer.convertToBlob({ type: 'image/png' })) } : { count: 0, time };
     time.pack = Math.round(performance.now() - t);
     keep(results, id, result, 24);
     if (url) keep(results, url, result, 24);

@@ -5,17 +5,17 @@ const INK = 165;          // darker than this counts as ink
 const PAPER = 205;        // lighter than this counts as paper
 const MAX_GLYPH = 0.085;  // biggest glyph, as a share of page width
 
-/** Finds text blocks, both black-on-white and white-on-black. */
-export function detect(gray, w, h) {
-  const dark = findBlocks(gray, w, h, false);
+/** Finds text blocks, both black-on-white and white-on-black. `lang` sets how lines are laid out. */
+export function detect(gray, w, h, lang = 'ja') {
+  const dark = findBlocks(gray, w, h, false, lang);
   const inverted = new Uint8Array(gray.length);
   for (let i = 0; i < gray.length; i++) inverted[i] = 255 - gray[i];
-  const light = findBlocks(inverted, w, h, true)
+  const light = findBlocks(inverted, w, h, true, lang)
     .filter(b => !dark.some(d => overlap(b, d) > 0.2));
   return [...dark, ...light];
 }
 
-function findBlocks(gray, w, h, inverted) {
+function findBlocks(gray, w, h, inverted, lang) {
   const { labels, comps } = components(gray, w, h);
   const maxGlyph = Math.max(28, Math.min(w, 1600) * MAX_GLYPH);
 
@@ -29,11 +29,11 @@ function findBlocks(gray, w, h, inverted) {
   }
 
   let blocks = [];
-  for (const members of joinColumns([...cluster(comps, labels, w, h, maxGlyph)], comps, labels, w)) {
-    const block = describe(members, gray, labels, w, h);
+  for (const members of joinColumns([...cluster(comps, labels, w, h, maxGlyph)], comps, labels, w, lang)) {
+    const block = describe(members, gray, labels, w, h, lang);
     if (block) blocks.push({ ...block, inverted, labels });
   }
-  blocks = foldFurigana(blocks);
+  if (lang === 'ja') blocks = foldFurigana(blocks);
   for (const b of blocks) b.room = growRoom(b, blocks, gray, labels, w, h);
   return blocks;
 }
@@ -130,7 +130,9 @@ function cluster(comps, labels, w, h, maxGlyph) {
 }
 
 // Second pass: columns of one bubble can be spaced wider than the letters.
-function joinColumns(groups, comps, labels, w) {
+// Korean letters are drawn in small parts, so their size says less about the line spacing.
+function joinColumns(groups, comps, labels, w, lang) {
+  const spacing = lang === 'ko' ? 1.4 : 0.9;
   const list = groups.map(members => {
     const sizes = members.map(c => c.size).sort((a, b) => a - b);
     return { ...bounds(members), members, glyph: sizes[Math.floor(sizes.length * 0.85)] };
@@ -142,7 +144,7 @@ function joinColumns(groups, comps, labels, w) {
       const a = big[i], b = big[j];
       const g = Math.max(a.glyph, b.glyph);
       if (b.x0 - a.x1 > g * 1.5) { if (b.x0 > a.x1 + 300) break; continue; }
-      if (Math.min(a.glyph, b.glyph) < g * 0.62 || !sameText(a, b, g, comps, labels, w)) continue;
+      if (Math.min(a.glyph, b.glyph) < g * (lang === 'ko' ? 0.4 : 0.62) || !sameText(a, b, g, comps, labels, w, spacing)) continue;
       const members = [...a.members, ...b.members];
       big[i] = { ...bounds(members), members, glyph: g };
       big.splice(j, 1);
@@ -155,7 +157,7 @@ function joinColumns(groups, comps, labels, w) {
     for (const g of big) {
       const dx = Math.max(dot.x0 - g.x1, g.x0 - dot.x1), dy = Math.max(dot.y0 - g.y1, g.y0 - dot.y1);
       if (Math.max(dx, dy) > g.glyph * 0.6 || dx > 0 && dy > 0) continue;
-      if (!sameText(g, dot, g.glyph, comps, labels, w)) continue;
+      if (!sameText(g, dot, g.glyph, comps, labels, w, spacing)) continue;
       g.members.push(...dot.members);
       Object.assign(g, bounds(g.members));
       break;
@@ -164,10 +166,10 @@ function joinColumns(groups, comps, labels, w) {
   return big.map(g => g.members);
 }
 
-function sameText(a, b, g, comps, labels, w) {
+function sameText(a, b, g, comps, labels, w, spacing) {
   const dx = Math.max(a.x0, b.x0) - Math.min(a.x1, b.x1), dy = Math.max(a.y0, b.y0) - Math.min(a.y1, b.y1);
   const beside = dx > 0 && dx <= g * 1.5 && -dy >= 0.5 * Math.min(a.y1 - a.y0, b.y1 - b.y0);
-  const stacked = dy > 0 && dy <= g * 0.9 && -dx >= 0.6 * Math.min(a.x1 - a.x0, b.x1 - b.x0);
+  const stacked = dy > 0 && dy <= g * spacing && -dx >= 0.6 * Math.min(a.x1 - a.x0, b.x1 - b.x0);
   const nested = dx <= 0 && dy <= 0;
   if (!beside && !stacked) return nested;
   // Nothing drawn may lie in the gap between them.
@@ -195,13 +197,13 @@ function crossesArt(a, b, comps, labels, w) {
 
 // ---------- turn a cluster into lines, or reject it ----------
 
-function describe(members, gray, labels, w, h) {
+function describe(members, gray, labels, w, h, lang) {
   const box = bounds(members);
   const sizes = members.map(c => c.size).sort((a, b) => a - b);
   const glyph = sizes[Math.floor(sizes.length * 0.85)];
   if (glyph < 9 || members.length < 2) return null;
   const bw = box.x1 - box.x0 + 1, bh = box.y1 - box.y0 + 1;
-  if (Math.max(bw, bh) < glyph * 1.5) return null;
+  if (Math.max(bw, bh) < glyph * (lang === 'ko' ? 1.15 : 1.5)) return null;
 
   // Text sits on clean paper. Hair, hatching and screentone do not.
   const ids = new Set(members.map(c => c.id));
@@ -215,8 +217,12 @@ function describe(members, gray, labels, w, h) {
   const clean = paper / (paper + other + 1);
   if (clean < 0.8) return null;
   const density = ink / (bw * bh);
-  if (density < 0.04 || density > 0.6) return null;
+  if (density < 0.04 || density > (lang === 'ko' ? 0.72 : 0.6)) return null;
 
+  if (lang === 'ko') {
+    const rows = splitRows(members, labels, w, glyph, box);
+    return { ...box, glyph: rows.em, members, ids, clean, layouts: [rows] };
+  }
   const vertical = splitLines(members, labels, w, glyph, box, true);
   const horizontal = splitLines(members, labels, w, glyph, box, false);
   let order;
@@ -236,7 +242,8 @@ function touchesInk(labels, i, w) {
   return labels[i - 1] || labels[i + 1] || labels[i - w] || labels[i + w];
 }
 
-function splitLines(members, labels, w, glyph, box, vertical) {
+/** How much ink each column (or row) holds, and the unbroken stretches of it. */
+function inkRuns(members, labels, w, box, vertical) {
   const from = vertical ? box.x0 : box.y0;
   const size = (vertical ? box.x1 : box.y1) - from + 1;
   const profile = new Uint32Array(size);
@@ -245,14 +252,58 @@ function splitLines(members, labels, w, glyph, box, vertical) {
       if (labels[y * w + x] === c.id) profile[(vertical ? x : y) - from]++;
     }
   }
-
-  let runs = [];
+  const runs = [];
   for (let i = 0; i < size; i++) {
     if (!profile[i]) continue;
     const start = i;
     while (i < size && profile[i]) i++;
     runs.push([start, i - 1]);
   }
+  return { from, profile, runs };
+}
+
+function linesFrom(runs, members, from, vertical) {
+  return runs.map(([a, b]) => {
+    const lo = a + from, hi = b + from;
+    const own = members.filter(c => {
+      const mid = vertical ? (c.x0 + c.x1) / 2 : (c.y0 + c.y1) / 2;
+      return mid >= lo - 1 && mid <= hi + 1;
+    });
+    return own.length && { ...bounds(own), ids: new Set(own.map(c => c.id)) };
+  }).filter(Boolean);
+}
+
+// Korean runs left to right. The bottom part of a letter (받침) can float free of the
+// top, so a thin strip of ink belongs to the line it is closest to.
+function splitRows(members, labels, w, glyph, box) {
+  let { from, profile, runs } = inkRuns(members, labels, w, box, false);
+  const thick = r => r[1] - r[0] + 1;
+  const full = Math.max(...runs.map(thick));
+  for (let i = 0; i < runs.length && runs.length > 1;) {
+    if (thick(runs[i]) >= Math.min(full, glyph * 1.3) * 0.62) { i++; continue; }
+    const up = i ? runs[i][0] - runs[i - 1][1] : Infinity, down = i < runs.length - 1 ? runs[i + 1][0] - runs[i][1] : Infinity;
+    if (Math.min(up, down) > glyph * 0.45) { i++; continue; } // a line of its own, such as "..."
+    const j = up <= down ? i - 1 : i;
+    runs.splice(j, 2, [runs[j][0], runs[j + 1][1]]);
+    i = j;
+  }
+  const sizes = runs.map(thick).sort((a, b) => a - b);
+  const em = Math.max(glyph, Math.min(glyph * 1.5, sizes[sizes.length >> 1]));
+  runs = runs.flatMap(r => thick(r) > em * 1.7 ? cut(r, profile, em) : [r]);
+  const lines = linesFrom(runs, members, from, false);
+  for (const line of lines) line.trails = trailsOff(members.filter(c => line.ids.has(c.id)), em);
+  return { vertical: false, lines, em };
+}
+
+// "..." at the end of a line. The Korean reader tends to leave it out.
+function trailsOff(own, em) {
+  const isDot = c => c.size < em * 0.24 && c.w < c.h * 1.8 && c.h < c.w * 1.8;
+  const end = Math.max(...own.filter(c => !isDot(c)).map(c => c.x1));
+  return own.filter(c => isDot(c) && c.x0 > end).length >= 2;
+}
+
+function splitLines(members, labels, w, glyph, box, vertical) {
+  let { from, profile, runs } = inkRuns(members, labels, w, box, vertical);
   // Two touching columns: cut at the thinnest point.
   runs = runs.flatMap(r => cut(r, profile, glyph));
   // Halves of one character (い, 川) belong together.
@@ -280,14 +331,7 @@ function splitLines(members, labels, w, glyph, box, vertical) {
   for (let i = 1; i < main.length; i++) gap += main[i][0] - main[i - 1][1];
   gap = main.length > 1 ? gap / (main.length - 1) : 0;
 
-  const lines = main.map(([a, b]) => {
-    const lo = a + from, hi = b + from;
-    const own = members.filter(c => {
-      const mid = vertical ? (c.x0 + c.x1) / 2 : (c.y0 + c.y1) / 2;
-      return mid >= lo - 1 && mid <= hi + 1;
-    });
-    return own.length && { ...bounds(own), ids: new Set(own.map(c => c.id)) };
-  }).filter(Boolean);
+  const lines = linesFrom(main, members, from, vertical);
   if (vertical) lines.reverse(); // manga columns read right to left
   return { vertical, lines, gap };
 }

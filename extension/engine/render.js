@@ -1,4 +1,4 @@
-// Erases the Japanese and letters the English. Output is a see-through layer.
+// Erases the original and letters the English. Output is a see-through layer.
 const FONT = '"Comic Neue", "Comic Sans MS", "Segoe UI", sans-serif';
 
 export function render(page, blocks) {

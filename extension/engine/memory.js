@@ -1,4 +1,4 @@
-// Remembers the Japanese read from each picture, so a page opened again skips the slow part.
+// Remembers the text read from each picture, so a page opened again skips the slow part.
 // Stored in this browser only: a fingerprint of the picture and its text, never the picture.
 const ENGINE = 1; // raise when detect.js or ocr.js changes what it finds
 const MOST = 3000;
@@ -18,14 +18,15 @@ const store = async mode => (await db()).transaction('pages', mode).objectStore(
 export async function recall(id) {
   try {
     const page = await done((await store('readonly')).get(id));
-    return page?.engine === ENGINE ? new Map(page.reads) : null;
+    // Pages kept before Korean was added were read as Japanese.
+    return page?.engine === ENGINE ? { lang: page.lang || 'ja', tried: page.tried || ['ja'], reads: new Map(page.reads), complete: true } : null;
   } catch { return null; }
 }
 
-export async function remember(id, reads) {
+export async function remember(id, { lang, tried, reads }) {
   try {
     const pages = await store('readwrite');
-    await done(pages.put({ id, engine: ENGINE, reads: [...reads], at: Date.now() }));
+    await done(pages.put({ id, engine: ENGINE, lang, tried, reads: [...reads], at: Date.now() }));
     let extra = await done(pages.count()) - MOST;
     if (extra <= 0) return;
     pages.index('at').openCursor().onsuccess = e => { const c = e.target.result; if (c && extra-- > 0) { c.delete(); c.continue(); } };

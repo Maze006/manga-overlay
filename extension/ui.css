@@ -13,6 +13,10 @@ button:disabled { opacity: .55; cursor: default; }
 .popup hr { width: 100%; margin: 0; border: 0; border-top: 1px solid var(--line); }
 .setup { max-width: 520px; margin: 12vh auto; padding: 0 24px; display: grid; gap: 18px; justify-items: start; }
 .setup h1 { font-size: 26px; line-height: 1.2; }
+.packs { list-style: none; margin: 0; padding: 0; width: 100%; }
+.packs li { display: flex; align-items: center; gap: 16px; min-height: 64px; border-top: 1px solid var(--line); }
+.packs li > :nth-child(2) { flex: 1; }
+.packs li > :last-child, .packs li > span { margin-left: auto; }
 progress { width: 100%; accent-color: var(--accent); }
 [hidden] { display: none !important; }
 button.quiet { background: none; color: inherit; border: 1px solid light-dark(#aaa, #636366); padding: 9px 15px; }

@@ -64,9 +64,11 @@ async function joinOpenTabs() {
   }
 }
 
-chrome.runtime.onInstalled.addListener(({ reason }) => {
+chrome.runtime.onInstalled.addListener(({ reason, previousVersion }) => {
   if (reason === 'install' || reason === 'update') joinOpenTabs();
-  if (reason === 'install') chrome.tabs.create({ url: 'setup.html' });
+  // Korean came with 1.4: offer its language pack once.
+  const offer = reason === 'update' && previousVersion.localeCompare('1.4.0', undefined, { numeric: true }) < 0;
+  if (reason === 'install' || offer) chrome.tabs.create({ url: 'setup.html' });
 });
 
 chrome.commands.onCommand.addListener(async command => {

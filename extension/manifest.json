@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Manga Overlay: Japanese to English",
-  "description": "Replaces Japanese text in manga with English, on any site. Runs on your own PC.",
-  "version": "1.3.0",
+  "name": "Manga Overlay: Japanese and Korean to English",
+  "description": "Replaces Japanese and Korean text in manga and webtoons with English, on any site. Runs on your own PC.",
+  "version": "1.4.0",
   "minimum_chrome_version": "138",
   "permissions": [
     "offscreen",

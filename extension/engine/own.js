@@ -1,5 +1,6 @@
 // The reader's own fixes and names. They live in this browser and are never sent anywhere.
 const HONORIFIC = 'さん|ちゃん|くん|君|様|さま|先輩|先生|殿';
+const KOREAN_AFTER = '씨|님|군|양|선배|선생|형|누나|오빠|언니|아저씨|이?[가야랑]|은|는|을|를|의|에|와|과|도|만|아|이|한테|처럼|보다|부터|까지|이?라|인|입';
 const isKanji = c => /[一-龯々]/.test(c);
 const escape = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -17,6 +18,8 @@ export function nameMatcher(ja) {
   // Short kana names must not match inside longer words: はる is not はるばる.
   if (/^[ぁ-んー]+$/.test(ja)) s = `(?<![ぁ-ん])${s}(?=${HONORIFIC}|[はがをにのもとへや、。！？…]|[^ぁ-ん]|$)`;
   if (/^[ァ-ヶー]+$/.test(ja)) s = `(?<![ァ-ヶー])${s}(?![ァ-ヶー])`;
+  // 지은 is not in 강지은 or 지은탁: a name starts a word and only an ending may follow it.
+  if (/^[가-힣]+$/.test(ja)) s = `(?<![가-힣])${s}(?=${KOREAN_AFTER}|[^가-힣]|$)`;
   return new RegExp(s, 'g');
 }
 

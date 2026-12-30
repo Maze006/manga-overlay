@@ -1,4 +1,4 @@
-import { translatorState } from './engine/translate.js';
+import { LANGUAGES, readyLanguages, translatorState } from './engine/translate.js';
 const $ = id => document.getElementById(id);
 
 const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -22,21 +22,25 @@ $('setup').onclick = () => { chrome.tabs.create({ url: 'setup.html' }); window.c
 $('fix').onclick = async () => { await chrome.tabs.sendMessage(tab.id, { type: 'fix' }).catch(() => {}); window.close(); };
 $('words').onclick = () => { chrome.runtime.openOptionsPage(); window.close(); };
 
-const state = await translatorState();
-$('setup').hidden = state === 'available';
+const unsupported = await translatorState('ja') === 'unsupported';
+const have = await readyLanguages();
+const missing = Object.keys(LANGUAGES).filter(l => !have.includes(l));
+$('setup').textContent = have.length ? `Add ${missing.map(l => LANGUAGES[l]).join(' and ')}` : 'Finish setup';
+$('setup').className = have.length ? 'quiet' : '';
+$('setup').hidden = unsupported || !missing.length;
 
 async function status() {
   $('fix').disabled = true;
   if (!$('on').checked) { $('status').textContent = 'Turned off everywhere.'; return; }
   if (host && !$('here').checked) { $('status').textContent = 'Turned off on this site.'; return; }
-  if (state === 'unsupported') { $('status').textContent = 'This browser has no built-in translator. Use Google Chrome.'; return; }
+  if (unsupported) { $('status').textContent = 'This browser has no built-in translator. Use Google Chrome.'; return; }
   const s = host && await chrome.tabs.sendMessage(tab.id, { type: 'status' }, { frameId: 0 }).catch(() => null);
   $('fix').disabled = !s?.done || !s.visible;
   $('status').textContent = !s ? 'Open a manga page to start.'
     : s.working ? `Translating… ${s.done} done so far.`
     : s.done ? `${s.done} ${s.done === 1 ? 'picture' : 'pictures'} translated here.`
     : s.failed ? 'This site does not let its pictures be read.'
-    : 'No Japanese manga pictures found here yet. Ordinary web text is not translated.';
+    : `No ${have.map(l => LANGUAGES[l]).join(' or ')} text found in the pictures here yet. Ordinary web text is not translated.`;
 }
 status();
 setInterval(status, 1000);
